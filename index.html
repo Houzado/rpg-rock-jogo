@@ -139,7 +139,7 @@
 	<script type='text/javascript' src='index.js'></script>
 	<script type='text/javascript'>//<![CDATA[
 
-		const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":25800640,"index.wasm":13793958},"focusCanvas":true,"gdnativeLibs":[]};
+		const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":301689520,"index.wasm":19761972},"focusCanvas":true,"gdnativeLibs":[]};
 		var engine = new Engine(GODOT_CONFIG);
 
 		(function() {
@@ -221,8 +221,24 @@
 				displayFailureNotice('WebGL not available');
 			} else {
 				setStatusMode('indeterminate');
-				engine.startGame({
-					'onProgress': function (current, total) {
+				(async function() {
+					const parts = ['index.pck.part0','index.pck.part1','index.pck.part2','index.pck.part3'];
+					const buffers = [];
+					let loaded = 0;
+					const totalPck = 301689520;
+					for (const part of parts) {
+						const resp = await fetch(part);
+						if (!resp.ok) throw new Error('Falha ao baixar ' + part);
+						const buf = await resp.arrayBuffer();
+						buffers.push(buf);
+						loaded += buf.byteLength;
+						statusProgressInner.style.width = loaded/totalPck * 100 + '%';
+						setStatusMode('progress');
+					}
+					const pckUrl = URL.createObjectURL(new Blob(buffers));
+					return engine.startGame({
+						'mainPack': pckUrl,
+						'onProgress': function (current, total) {
 						if (total > 0) {
 							statusProgressInner.style.width = current/total * 100 + '%';
 							setStatusMode('progress');
@@ -236,7 +252,8 @@
 							setStatusMode('indeterminate');
 						}
 					},
-				}).then(() => {
+					});
+				})().then(() => {
 					setStatusMode('hidden');
 					initializing = false;
 				}, displayFailureNotice);
